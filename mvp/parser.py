@@ -17,6 +17,39 @@ from .task_fields import (
 )
 
 _WEEKDAY = r"(?P<week>本|这|下)?(?:周|星期)(?P<day>[一二三四五六日天])"
+_EXPLICIT_DIARY = re.compile(r"(今天|昨天|前天)?(?:日记|随手记)[：:]\s*(.+)")
+_RELATIVE_DAY_OFFSETS = {"今天": 0, "昨天": -1, "前天": -2}
+
+
+def honor_explicit_diary(result: dict, content: str, reference_day: date) -> None:
+    segments = [segment.strip() for segment in re.split(r"[；;\n]", content) if segment.strip()]
+    notes = [note for segment in segments if (note := _EXPLICIT_DIARY.fullmatch(segment))]
+    if not notes:
+        return
+    if len(notes) == len(segments):
+        result["records"] = []
+        result["clarification"] = None
+        result["diary_fragments"] = []
+    else:
+        other_segments = [segment for segment in segments if not _EXPLICIT_DIARY.fullmatch(segment)]
+
+        def belongs_to_note(fragment: str) -> bool:
+            return (
+                bool(fragment)
+                and any(fragment in note[0] for note in notes)
+                and not any(fragment in segment for segment in other_segments)
+            )
+
+        result["records"] = [item for item in result["records"] if not belongs_to_note(item.get("evidence") or "")]
+        result["diary_fragments"] = [
+            fragment for fragment in result["diary_fragments"] if not belongs_to_note(fragment["content"])
+        ]
+    result["diary_fragments"].extend({
+        "content": note[2],
+        "occurred_on": (
+            reference_day + timedelta(days=_RELATIVE_DAY_OFFSETS[note[1]])
+        ).isoformat() if note[1] else None,
+    } for note in notes)
 
 
 def align_explicit_weekdays(records: list[dict], reference_day: date) -> None:
@@ -66,7 +99,7 @@ class MockParser:
             part = part.strip()
             if not part:
                 continue
-            note = re.fullmatch(r"(今天|昨天|前天)?(?:日记|随手记)[：:]\s*(.+)", part)
+            note = _EXPLICIT_DIARY.fullmatch(part)
             if note:
                 diary.append({"content": note[2], "occurred_on": (business_today() + timedelta(days={"今天": 0, "昨天": -1, "前天": -2}[note[1]])).isoformat() if note[1] else None})
                 continue
@@ -170,6 +203,11 @@ class OpenCodeGoParser:
             f"{reference_day + timedelta(days=(weekday - reference_day.weekday()) % 7)}"
             for weekday in range(7)
         )
+        diary_rule = (
+            "生活感受、情绪、已发生的生活片段逐段放进 diary_fragments，保留连续原话；和待办、打卡混在同一句时也必须单独提取。"
+            if self.expanded else "生活感受、情绪、生活片段不生成 tasks；它们保留在原话中。"
+        )
+        diary_field = ',\n  "diary_fragments": []' if self.expanded else ""
         prompt = f"""
 # 模块身份
 你是 MVP 的 C 解析与数据服务中的 LLM 解析器。你只负责把用户原话解析成
@@ -192,7 +230,7 @@ records 和 clarification。你不负责生成固定回执，不负责生成教�
 只能输出一个 JSON 对象，顶层必须且只能有：
 {{
   "records": [],
-  "clarification": null
+  "clarification": null{diary_field}
 }}
 
 records 中每条只能包含以下字段：
@@ -212,15 +250,19 @@ records 中每条只能包含以下字段：
 # 业务规则
 1. 完成一次习惯动作生成 daily_task，状态必须是 done。
 2. 对已有任务的局部进展生成 task_progress，状态必须是 active；不得把整项任务标完成。
-3. 生活感受、情绪、生活片段不生成 tasks；它们保留在 raw_events.content 原话中。
+3. {diary_rule}
 4. 没有证据的日期、时间、对象、状态必须留空或要求 clarification，不得猜测。
 5. 一句话可以生成多条 records。先逐个核对各分句中的行动，保留每个独立的明确安排。预定时间的吃饭、见面、出行等未来安排属于待办，已发生的生活片段遵循第 3 条；两个分句分别有日期或时间时，不要漏掉其中一项，也不要把一个分句的时间带到另一个分句。
-6. 如果无法判断是否要形成记录，records 为空并给出 clarification。
+6. 对不确定的分句给出 clarification，同时保留同一句里能确定的任务、打卡和日记。没有明确对象的进展不生成任务。
 7. 只输出合法 JSON，不要 Markdown、代码围栏、解释或前后缀。
 8. 明确补记昨天等相对日期时，以当前日期为基准计算 occurred_on。截止时间只明确到日期时，用 payload.due_on（YYYY-MM-DD），due_at 留空。
 8a. 未来待办也必须按每条事项自己的日期填写 occurred_on，只有明确今天才填当前日期。无修饰的星期优先使用上述对照；本周和下周按周一开周分别计算。区分执行日期、截止日期和标题里的时间修饰，例如“今天14点做明天的PPT”执行日仍是今天。“周四下午两点交作业”应填写周四及 +08:00 的 14:00；没有时分就留空。证据必须包含用于判断日期和时间的原话。日期冲突或指代不清时先澄清。
 9. 对同一输入中的项目、步骤或进展，仅在原话明确说明关系时建立关联。用 payload.item_ref 为新条目指定本次输入内的临时编号；子事项或进展用 parent_ref，依赖用 depends_on_refs（临时编号数组）。可以先引用后定义。不要生成已有事项的编号，也不要把对旧事项的交接、撤销、返工或改期解析成新任务。需要确认时用 clarification。
 10. 本人执行的事项省略 assignee；明确是他人交付并影响用户行动时，在 payload.assignee 保留执行人，用 follow_up_by 单独保留明确的跟进人，用 source_person 保留提出人。原话给出条件时用 trigger_condition，录入不代替用户确认条件。明确暂缓用 paused；新期限未定用 deadline_pending；已确认的下次处理时刻、计划起止时刻分别用 next_action_at、planned_start_at、planned_end_at（RFC3339）。不要推断用户未给出的角色、条件或时间。
+
+""".strip()
+        if not self.expanded:
+            prompt += f"""
 
 # 示例
 输入：今天背完单词了，论文开头也改了，跟朋友聊完没那么焦虑了。
@@ -252,16 +294,25 @@ records 中每条只能包含以下字段：
   ],
   "clarification": null
 }}
-""".strip()
-        if self.expanded:
-            prompt += """
+"""
+        else:
+            prompt += f"""
 
 # 本次启用事项扩展解析
-- 顶层再允许 diary_fragments 数组，每条只含 content（原话连续片段）与 occurred_on（日期未知用 null）。
+- 顶层返回 diary_fragments 数组，每条只含 content（原话连续片段）与 occurred_on（日期未知用 null）。
 - 生活感受和生活经历放到 diary_fragments，保留原话。不生成情绪标签、日记摘要、任务或虚构关联。
+- diary_fragments 只能存明确的生活经历或感受，不能当作分类失败的兜底。只有“刚才把那个弄好了”这种指代不明的行动报告时，records 和 diary_fragments 都为空，只请求澄清。
 - 进展的 title 只给原话中的明确事项名称，目标范围无法确定时留下 clarification。禁止推测已有事项 ID。
 - 打卡使用 daily_task。仅在用户明确指定长期习惯时填写 payload.habit_name，并提供包含该习惯名的 evidence。原话明确说出实际量时填写 payload.amount。
 - 事项、打卡与日记片段可以同源。只输出真实片段，提醒、旧事项修改和习惯定义由后续明确确认调用执行。
+
+示例输入：今天练完钢琴了，文档前半段也改完了，散步回来心情好多了。
+示例输出：
+{{
+  "records": [{{"kind":"daily_task","title":"练钢琴","content":"今天练完钢琴了","status":"done","occurred_on":"{today}","due_at":null,"confidence":0.98,"evidence":"今天练完钢琴了","payload":{{}}}}],
+  "diary_fragments": [{{"content":"散步回来心情好多了","occurred_on":null}}],
+  "clarification":"文档前半段的进展要记到哪一项？"
+}}
 """
         failures: list[str] = []
         self._call.attempts = []
@@ -298,6 +349,7 @@ records 中每条只能包含以下字段：
                 validated = validate_parse_result(result, expanded=self.expanded,
                                              source_content=content if self.expanded else None)
                 if self.expanded:
+                    honor_explicit_diary(validated, content, reference_day)
                     align_explicit_weekdays(validated["records"], reference_day)
                 attempt["status"] = "accepted"
                 return validated

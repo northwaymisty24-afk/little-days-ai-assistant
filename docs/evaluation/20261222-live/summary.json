@@ -1,0 +1,9 @@
+{
+  "mode": "live",
+  "synthetic_cases": 12,
+  "passed": 12,
+  "failed": 0,
+  "tags": {},
+  "manual_review_required": true,
+  "actual_wechat_delivery_tested": false
+}

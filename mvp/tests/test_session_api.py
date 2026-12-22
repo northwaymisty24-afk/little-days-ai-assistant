@@ -13,11 +13,24 @@ from pathlib import Path
 from mvp.app import Handler
 from mvp.db import Database
 from mvp.identity import DeliveryAuditService, IdentityService
-from mvp.parser import MockParser, align_explicit_weekdays
+from mvp.parser import MockParser, align_explicit_weekdays, honor_explicit_diary
 from mvp.pipeline import Pipeline
 
 
 class ParseCalendarTest(unittest.TestCase):
+    def test_explicit_diary_is_not_a_checkin(self) -> None:
+        note = "昨天日记：散步以后感觉很放松。"
+        result = {
+            "records": [{"kind": "daily_task", "evidence": note}],
+            "diary_fragments": [{"content": "散步以后感觉很放松。", "occurred_on": None}],
+            "clarification": None,
+        }
+        honor_explicit_diary(result, note, date(2026, 12, 22))
+        self.assertEqual(result["records"], [])
+        self.assertEqual(result["diary_fragments"], [
+            {"content": "散步以后感觉很放松。", "occurred_on": "2026-12-21"},
+        ])
+
     def test_explicit_next_thursday_across_year_boundary(self) -> None:
         record = {
             "kind": "task",
