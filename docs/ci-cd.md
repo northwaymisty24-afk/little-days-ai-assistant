@@ -4,8 +4,8 @@
 
 当前状态：
 
-- 共享仓库已公开：`https://github.com/SSHOOTING/task-life-ai-assistant`
-- CI workflow 和手工部署 workflow 已写入仓库；
+- 独立私有主仓库：`https://github.com/northwaymisty24-afk/little-days-ai-assistant`
+- CI 和历史蓝 PC 部署 workflow 保留为 `ci/workflow-templates/` 下的模板，尚未启用自动执行；
 - `main` 分支已推送；
 - 蓝 PC 已通过本地发布脚本部署，`GoalOfOurs-MVP` 健康检查通过；
 - GitHub Actions 尚未实际运行；
@@ -13,7 +13,7 @@
 
 ## 1. PR 检查
 
-工作流：`.github/workflows/ci.yml`
+工作流：`ci/workflow-templates/ci.yml`（未启用模板）
 
 触发条件：
 
@@ -25,14 +25,14 @@
 1. Python 3.12；
 2. `compileall`；
 3. `LLM_MODE=mock` 下运行 `mvp/tests`；
-4. 运行 `tests/acceptance`，预期 TC-001、TC-007、TC-008、TC-009 通过，其余 case 明确 skip；
+4. 运行 `tests/acceptance`，当前基线 32 项通过、10 项明确 skip；
 5. 构建确定性发布 zip；
 6. 重复构建并逐字节比较；
 7. 上传 `goal-of-ours-mvp` artifact。
 
 发布包包含 `mvp/` 和 `deploy/bluepc/`，排除数据库、日志、`.env`、密钥和缓存。
 
-## 2. 蓝 PC 实际部署
+## 2. 历史蓝 PC 实际部署（不代表当前公网主机）
 
 当前实际部署结果：
 
@@ -71,7 +71,7 @@ cd <repository-root>
 
 ## 3. GitHub Actions 部署接口
 
-工作流：`.github/workflows/deploy-bluepc.yml`
+工作流：`ci/workflow-templates/deploy-bluepc.yml`（未启用模板）
 
 它只允许手工触发，并会：
 

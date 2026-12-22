@@ -1,6 +1,6 @@
 # 12 月 22 日交付：Linux 云服务器部署与验收
 
-本指南以集成分支 `integration/dec22-delivery` 为准。适合 4–20 人测试，不是正式生产环境。所有凭据在服务器本地配置；禁止上传真实 AppSecret、API Key、登录链接、SQLite 数据库、真实试用日志到 GitHub。截图中的已暴露凭据应在平台允许时轮换。
+本指南以独立私有仓库 `little-days-ai-assistant` 的 `main` 为准。现有公网 IP 方案已真实上线，优先读取 [上线验收报告](production-acceptance-20261222.md) 和根目录 [deploy.sh](../deploy.sh)。以下 Caddy 部分仅供新的域名部署参考，不要在现有 Nginx 主机照抄。适合 4–20 人测试，不是正式生产环境。所有凭据在服务器本地配置；禁止上传真实 AppSecret、API Key、登录链接、SQLite 数据库、真实试用日志到 GitHub。截图中的已暴露凭据应在平台允许时轮换。
 
 ## 1. 云资源与域名
 
@@ -15,7 +15,9 @@
 ```bash
 sudo apt update
 sudo apt install -y git python3 caddy
-sudo git clone --branch integration/dec22-delivery --single-branch https://github.com/northwaymisty24-afk/task-life-ai-assistant.git /opt/task-life-assistant
+git clone --branch main --single-branch https://github.com/northwaymisty24-afk/little-days-ai-assistant.git ~/little-days-ai-assistant
+# 私有仓库先完成 GitHub 授权；仅在新服务器、目标目录不存在时执行以下复制
+sudo test ! -e /opt/task-life-assistant && sudo cp -a ~/little-days-ai-assistant /opt/task-life-assistant
 cd /opt/task-life-assistant
 sudo bash deploy/linux/install-units.sh
 sudoedit /etc/task-life-assistant.env
@@ -61,7 +63,7 @@ Let’s Encrypt 自 2026 年起支持公网 IP 证书（有效约 160 小时）�
 4. Nginx 443 站点使用实际签发证书路径、反代 localhost:18765，禁用 /internal/*，添加 no-store 和 no-referrer 响应头。不要记录带令牌的 URL；验证后再启用。关闭 Caddy 避免占用端口。
 5. 检查 Certbot 自动续期任务，并配置续期后重载 Nginx 的 deploy hook，验证自动续期。使用实际 `https://公网IP` 修改 PUBLIC_BASE_URL，微信后台提交回调后真机确认。
 
-官方教程：https://letsencrypt.org/2026/03/11/shorter-certs-certbot 。此方案尚未远程安装验证；微信是否接受 IP 形式回调/登录链接也未实测，如失败则换已获授权的域名方案。
+官方教程：https://letsencrypt.org/2026/03/11/shorter-certs-certbot 。此方案已于 2026-12-22 在马来西亚节点上线，微信测试号接受当前 IP HTTPS 回调及链接，证书续期 dry-run 通过；更换 IP 仍需重新验证。
 
 ## 4. 真实模型 API
 

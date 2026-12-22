@@ -1,10 +1,10 @@
 # Git 协作规范
 
-本文档约定 `task-life-ai-assistant` 共享仓库的分支、提交、评审、测试和数据安全规则。所有成员在开始开发前都应先阅读本文档。
+本文档约定 `little-days-ai-assistant` 独立私有主仓库的分支、提交、评审、测试和数据安全规则。所有成员在开始开发前都应先阅读本文档。
 
 ## 1. 分支模型
 
-- `main` 是唯一集成分支和保护分支，始终应保持可运行、可测试。
+- `main` 是唯一集成分支（分支保护需管理员配置），始终应保持可运行、可测试。
 - 禁止直接向 `main` 提交或推送开发改动。
 - 所有开发从最新的 `main` 创建功能分支：
 
@@ -91,4 +91,4 @@ git diff --cached
 - 禁止强制 push；
 - 合并后删除功能分支。
 
-共享仓库为 `https://github.com/SSHOOTING/task-life-ai-assistant`。若当前 GitHub 账户或仓库计划不支持某条保护规则，应在项目记录中明确写出限制，不能把未配置的项目写成已配置。
+共享仓库为 `https://github.com/northwaymisty24-afk/little-days-ai-assistant`。若当前 GitHub 账户或仓库计划不支持某条保护规则，应在项目记录中明确写出限制，不能把未配置的项目写成已配置。

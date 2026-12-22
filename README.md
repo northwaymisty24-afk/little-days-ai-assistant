@@ -1,105 +1,53 @@
-# Task Life AI Assistant
+# 小日子 · AI 人生助手（Little Days AI Assistant）
 
-Task Life AI Assistant is the English repository name for the product described in the PRD as “连接任务与生活的 AI 个人助手”.
+本仓库是项目负责人账号下的独立私有主仓库，后续开发、交付和部署以本仓库 `main` 为准。原团队贡献、产品文档与 MIT 许可保留。
 
-The MVP is a local-first assistant that accepts one natural-language message, preserves the original text, and extracts traceable task, progress, habit, and life records. The current implementation is a runnable single-process MVP plus the contracts and deployment scripts needed for the three-person A/B/C delivery model.
+- 产品入口：https://47.250.122.9 （微信测试号消息下发一次性登录链接）
+- [上线验收报告](docs/production-acceptance-20261222.md)
+- [独立仓库核查与交付索引](docs/repository-handover.md)
+- [手机验收操作](docs/mobile-acceptance.md)
+- [真实模型 12 条合成用例](docs/evaluation/20261222-live/README.md)
 
-## Quick start
+## 本地运行（不需要 API Key）
 
-Requirements: Python 3.10 or newer. The MVP runtime uses only the Python standard library.
+Python 3.10+，运行时仅依赖标准库。私有仓库须先完成 GitHub 授权，不要把访问令牌写入命令或仓库。
 
-```powershell
-git clone https://github.com/SSHOOTING/task-life-ai-assistant.git
-cd task-life-ai-assistant
-
-$env:LLM_MODE = "mock"
+```bash
+git clone https://github.com/northwaymisty24-afk/little-days-ai-assistant.git
+cd little-days-ai-assistant
+export LLM_MODE=mock
 python -m unittest discover -s mvp/tests -v
+python -m unittest discover -s tests/acceptance -v
 python -m mvp.app --port 18765
 ```
 
-Open `http://127.0.0.1:18765`.
+Windows PowerShell 使用 `$env:LLM_MODE = "mock"` 替代 export。浏览器打开 http://127.0.0.1:18765。不要在生产数据库运行 demo 或 reset。
 
-The fixed demo message is:
+## 交付状态（2026-12-22）
 
-```text
-今天背完单词了，论文开头也改了，跟朋友聊完没那么焦虑了。
-```
+| 项目 | 状态 |
+| --- | --- |
+| 真实公网部署 | 团队上线报告 18/18；微信、H5、令牌登录、账号隔离、服务与 HTTPS 已联通 |
+| 模型 | 百炼 qwen3.7-plus，OpenAI 兼容 API；12/12 合成语义用例自动通过，仍需人工复核 |
+| 自动化回归 | 当前代码 73/73 单元测试；验收 32 通过、10 跳过 |
+| 业务 | 任务、习惯、提醒、对话、日记、周回顾、经验本、标注与追踪及导出代码已迁入；部分手账交互仍为浏览器本地状态 |
+| 架构 | 单进程 Python + SQLite，A/B/C 为逻辑职责，不宣称已拆成独立网络服务 |
+| 待补验收 | 长期真实试用、定时提醒实收、全部扩展功能与权限边界；合成评测不等于总体模型准确率 |
+| 持续集成 | CI 和 Windows 历史部署模板在 ci/workflow-templates/，未自动部署线上 |
 
-Expected result: one raw event and two task records. The life reflection remains in the original text and does not create an emotion or task record.
+## 目录
 
-## Current status
+| 路径 | 用途 |
+| --- | --- |
+| mvp/ | 后端、模型调用、业务服务、身份、微信、数据库迁移、H5 与素材 |
+| docs/ | PRD、SPEC、需求澄清、联调、验收和评测证据 |
+| contracts/ | 接口契约 |
+| tests/acceptance/、mvp/tests/ | 自动化测试 |
+| deploy.sh、deploy/linux/ | Linux 部署、systemd、环境示例 |
+| deploy/bluepc/、ci/ | 历史部署工具、发布构建、评估及工作流模板 |
 
-| Area | Status |
-|---|---|
-| H5 and local HTTP MVP | Five-panel “小日子” H5 with backend-connected tasks/chat; runnable in one process on port `18765` |
-| Data model | `raw_events + tasks`; corrections are append-only raw events |
-| Baseline tests | 34 tests pass with `LLM_MODE=mock` |
-| WeChat callback | Local mock only; no real account, public HTTPS callback, or customer-service delivery |
-| LLM | OpenCode-compatible parser plus coach; Mock mode is the deterministic default |
-| Acceptance cases | TC-001, TC-007, TC-008 and TC-009 pass; the other 10 retain explicit skip reasons |
-| Deployment | Blue PC scripts and GitHub Actions workflow are present; host details and credentials stay outside Git |
-| A/B/C service split | Logical responsibility split only; current runtime is one process |
+## 部署与安全
 
-## Documentation
+当前线上服务使用 Ubuntu 24.04、Nginx、systemd 和 SQLite。见 [部署与交接](docs/urgent-deployment-linux.md) 和 [上线报告](docs/production-acceptance-20261222.md)。私有源码需授权；现有部署不应因迁仓自动重启或替换数据库。环境文件、真实数据库、私钥、API Key、微信密钥、真实登录令牌及用户日志一律不提交。密钥曾暴露时应轮换。模型免费额度耗尽禁止自动转收费。
 
-1. [Documentation index](docs/README.md)
-2. [Product requirements](docs/PRD_v0.7.docx)
-3. [MVP technical specification](docs/MVP_SPEC_v1.0.docx)
-4. [SPEC reading guide](docs/spec-reading-guide.md)
-5. [WeChat integration notes](docs/wechat-integration.md)
-6. [Acceptance cases and data-state baseline](docs/acceptance-cases.md)
-7. [Lead confirmation checklist](docs/open-questions.md)
-8. [CI/CD guide](docs/ci-cd.md)
-9. [Member-one channel runbook](docs/member-one-channel.md)
-
-## Repository map
-
-| Path | Purpose |
-|---|---|
-| `mvp/` | Runnable MVP, H5, parser, coach, tests, and local WeChat adapter |
-| `docs/` | PRD, technical specification, decision log, and delivery guidance |
-| `contracts/` | Shared API and JSON-schema contract baseline |
-| `deploy/bluepc/` | Blue PC deployment, health check, and rollback scripts |
-| `ci/` | Deterministic release build and deployment smoke tooling |
-| `.github/workflows/` | Pull-request CI and manual Blue PC deployment workflow |
-| `tests/acceptance/` | P0 acceptance evidence and skipped next-stage skeletons |
-
-## Team workflow
-
-Do not commit directly to `main`.
-
-```powershell
-git checkout main
-git pull --ff-only
-git checkout -b feature/<area>-<topic>
-```
-
-Open a pull request when the change is ready. One PR should solve one reviewable problem. A, B, and C must not cross each other's data boundary: A owns channel/UI, B owns orchestration/coach, and C owns parsing/data.
-
-Before the lead confirms the open questions, only read, audit, and record questions. Do not guess new business cases or change the data model.
-
-## Local quality checks
-
-```powershell
-$env:LLM_MODE = "mock"
-python -m compileall -q mvp ci
-python -m unittest discover -s mvp/tests -v
-python -m unittest discover -s tests/acceptance -v
-```
-
-Expected:
-
-- MVP tests: 34 passing.
-- Acceptance suite: 4 passing and 10 explicitly skipped until the lead clarifies scope and the remaining interfaces exist.
-
-## Deployment
-
-Deployment scripts target a separately managed Windows host. Host names, SSH credentials, Tailscale addresses, and environment-specific paths belong in local configuration or GitHub Actions Secrets, not in this repository. See [the deployment guide](deploy/bluepc/README.md) and [the CI/CD guide](docs/ci-cd.md).
-
-## Security
-
-Do not commit database files, logs, `.env` files, API keys, cookies, WeChat secrets, screenshots containing login state or personal data, local screen-capture utilities, personal study notes, or unrelated publication experiments.
-
-## License
-
-MIT. See [LICENSE](LICENSE).
+协作遵循 [CONTRIBUTING.md](CONTRIBUTING.md)。原始许可证见 [LICENSE](LICENSE)。

@@ -7,3 +7,6 @@
 服务器通过 `deploy.sh` 部署。可在服务器上从本仓库的已检出目录运行该脚本，也可从已有的 `/opt/task-life-assistant` 检出部署。新装若只上传单文件，需用 `DEPLOY_REPO` 指定可读取的源码仓库；`DEPLOY_BRANCH` 和 `DEPLOY_REVISION` 可用于锁定部署版本。生产环境文件和数据库留在服务器。
 
 真实模型用合成句验证同一句话里的两个不同日期。修正前曾漏掉吃饭安排，补充提示词后又曾把下周四推迟一天。加入明确星期的日历校验后，实测得到 12 月 22 日 13:00 和 12 月 31 日 09:00，两项均正确。百炼返回 qwen3.7-plus，耗时约 4.15 秒，总计 1,750 tokens。该用例没有写入生产数据库。更广的语义测试集及定时提醒的微信实际送达仍待验证。
+
+
+独立主仓库已切换为 `https://github.com/northwaymisty24-afk/little-days-ai-assistant` 的 `main`。最新真实模型合成评估见 [12 条用例](evaluation/20261222-live/README.md)，人工复核和定时提醒实收仍待完成。线上目录的 Git remote 与最新 commit 须由服务器管理员另行核实，不因仓库迁移而自动变化。

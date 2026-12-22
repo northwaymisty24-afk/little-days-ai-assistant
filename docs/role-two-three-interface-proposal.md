@@ -6,9 +6,7 @@
 
 核对基线：PR #4 `ab4a226c22db6d2931cdbac03f2a44281bab72a5`，以及包含它的 PR #5 `25863717bbfddf91001de6b16b57a506cbf3846a`。以下“已有”均指这些提交，不能据此认定当前 `main` 或线上已具备相同能力。
 
-- [PR #4：任务数据基础](https://github.com/SSHOOTING/task-life-ai-assistant/pull/4)
-- [PR #5：队员②交付](https://github.com/SSHOOTING/task-life-ai-assistant/pull/5)
-- [本次核对的②调用说明](https://github.com/qingmeng01/task-life-ai-assistant/blob/25863717bbfddf91001de6b16b57a506cbf3846a/docs/role-two-integration.md)
+- 历史 PR #4/#5 为原协作过程编号（并非本仓库 PR）。当前实现参考 [字段校验](../mvp/task_fields.py)、[计划关系](../mvp/task_planning.py) 与 [②调用说明](role-two-integration.md)。
 
 本文只准备评审材料，不变更现行 `contracts/`、业务代码或数据库。按 [协作规范](../CONTRIBUTING.md)，通知受影响负责人并完成评审后，共享字段和示例须进入 `contracts/`，实现和契约测试随后跟进；届时以 `contracts/` 为唯一生效定义，本文改为引用它，避免维护两份约定。
 

@@ -27,3 +27,12 @@ The PRD is the product source. The technical specification is the engineering ba
 - Keep product requirements, engineering contracts, runbooks, and acceptance records here.
 - Do not add personal study notes, agent working transcripts, group-chat drafts, login screenshots, or unrelated experiments.
 - Put environment-specific host names, account identifiers, and credentials in local configuration or repository secrets.
+
+## 2026-12-22 独立仓库交付
+
+- [交付索引与迁仓核查](repository-handover.md)
+- [公网真实验收报告](production-acceptance-20261222.md)
+- [当前交付状态](delivery-status.md)
+- [真实模型评测](evaluation/20261222-live/README.md)
+- [手机验收操作](mobile-acceptance.md)
+- [Linux 部署](urgent-deployment-linux.md)
