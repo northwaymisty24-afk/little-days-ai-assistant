@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#faf7f2">
+<title>小日子 · 任务生活助手</title>
+<style>
+  :root {
+    color-scheme: light;
+    --paper:#faf7f2; --white:#fffdfa; --rail:#f4eee7; --ink:#252e28;
+    --muted:#62685f; --forest:#365745; --green:#e6eee3;
+    --peach:#f3ddd1; --rust:#884b37; --line:#e5ded4;
+    --shadow:0 4px 18px #493c2010;
+  }
+  * { box-sizing:border-box; }
+  body { background:var(--paper); font:16px/1.6 system-ui,"PingFang SC","Microsoft YaHei",sans-serif; margin:0; color:var(--ink); }
+  a { color:var(--forest); }
+  .shell { display:grid; grid-template-columns:172px minmax(0,920px); max-width:1160px; margin:auto; }
+  .sidebar { background:var(--rail); border-right:1px solid var(--line); position:sticky; top:0; height:100vh; padding:30px 16px; }
+  .brand { display:block; font-size:23px; font-weight:750; letter-spacing:.1em; margin:0 8px 22px; }
+  nav { display:grid; gap:5px; }
+  nav a { text-decoration:none; border-radius:11px; padding:8px 12px; }
+  nav a:hover,nav a:focus-visible { background:var(--green); }
+  main { min-width:0; padding:32px clamp(16px,4vw,46px) 54px; }
+  .topbar { display:flex; gap:12px; align-items:center; justify-content:space-between; }
+  h1,h2 { margin:0; line-height:1.3; }
+  h1 { font-size:clamp(27px,4vw,38px); letter-spacing:.04em; }
+  h2 { font-size:21px; margin-bottom:12px; }
+  .composer,.section { background:var(--white); border:1px solid var(--line); border-radius:18px; box-shadow:var(--shadow); padding:clamp(14px,3vw,23px); }
+  .composer { margin:18px 0; }
+  .section { scroll-margin-top:16px; min-width:0; }
+  .pages { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+  .wide { grid-column:1/-1; }
+  textarea,input { color:inherit; font:inherit; background:var(--paper); border:1px solid var(--line); border-radius:12px; padding:10px 12px; max-width:100%; }
+  textarea { width:100%; min-height:110px; resize:vertical; }
+  button { margin:5px 8px 5px 0; padding:8px 14px; min-height:44px; font:inherit; font-weight:650; cursor:pointer; border:0; border-radius:12px; background:var(--green); color:var(--forest); }
+  #send { color:var(--white); background:var(--forest); }
+  button:disabled { cursor: wait; opacity: .6; }
+  .card { background:var(--paper); border:1px solid var(--line); border-radius:12px; padding:10px 12px; margin:8px 0; overflow-wrap:anywhere; }
+  .kind { display:inline-block; font-size:12px; background:var(--peach); color:var(--rust); padding:2px 8px; border-radius:999px; }
+  .muted { color:var(--muted); font-size:14px; }
+  .error { color:var(--rust); }
+  pre { white-space:pre-wrap; overflow-wrap:anywhere; font:inherit; background:var(--green); padding:10px 12px; border-radius:12px; margin:8px 0 0; }
+  @media(max-width:650px) {
+    .shell { display:block; }
+    .sidebar { position:sticky; height:auto; z-index:2; padding: env(safe-area-inset-top,0px) 10px 0; border:0; border-bottom:1px solid var(--line); }
+    .brand { display:none; }
+    nav { display:flex; overflow-x:auto; white-space:nowrap; font-size:14px; }
+    nav a { padding:11px 10px; }
+    main { padding-top:22px; }
+    .pages { grid-template-columns:minmax(0,1fr); }
+    .section { scroll-margin-top:65px; }
+  }
+</style>
+<div class="shell">
+<aside class="sidebar">
+  <strong class="brand">小日子</strong>
+  <nav aria-label="手账目录">
+    <a href="#today-page">待办</a><a href="#habit-page">习惯</a>
+    <a href="#diary-page">日记</a><a href="#plan-page">明日</a>
+    <a href="#week-page">回顾</a><a href="#experience-page">经验本</a><a href="#reminder-page">提醒</a>
+  </nav>
+</aside>
+<main>
+<div class="topbar">
+  <div>
+    <h1>小日子 · 任务与生活</h1>
+    <p id="session" class="muted">正在确认登录状态…</p>
+  </div>
+  <button id="logout" hidden>退出登录</button>
+</div>
+<section class="composer" aria-labelledby="composer-title">
+<h2 id="composer-title">随手记</h2>
+<textarea id="input" aria-labelledby="composer-title" placeholder="例如：周五交论文。今天和朋友散步，很开心。"></textarea>
+<div>
+  <button id="send">发送</button>
+  <button id="refresh">刷新</button>
+</div>
+<pre id="receipt" role="status">等待输入…</pre>
+</section>
+<div class="pages">
+<section id="today-page" class="section wide"><h2>今日任务</h2>
+<div id="tasks"></div>
+<div id="pending"></div>
+</section>
+<section id="habit-page" class="section"><h2>习惯</h2>
+<input id="habit-name" placeholder="新习惯名称"><button id="habit-add">新增习惯</button>
+<div id="habits"></div>
+</section>
+<section id="diary-page" class="section"><h2>日记</h2><p class="muted">未标日期的片段单独展示。可以把原话整理成经验。</p><div id="diary"></div></section>
+<section id="plan-page" class="section"><h2>明日安排</h2><div id="plan"></div></section>
+<section id="week-page" class="section"><h2>本周回顾</h2><div id="week"></div></section>
+<section id="experience-page" class="section"><h2>经验本</h2><div id="experiences"></div></section>
+<section id="reminder-page" class="section"><h2>提醒</h2><input id="reminder-text" placeholder="提醒内容"><input id="reminder-at" type="datetime-local" aria-label="提醒时间"><button id="reminder-add">确认提醒</button>
+<p class="muted">此处可查看提醒保存状态。</p><div id="reminders"></div></section>
+<section class="section wide"><h2>未解析原话</h2><div id="failed"></div></section>
+</div>
+</main>
+</div>
+<script>
+const kindLabels = {task: "任务", daily_task: "每日任务", task_progress: "任务进展"};
+let draftKey = null;
+let requestId = null;
+const newId = () => globalThis.crypto?.randomUUID?.() || Date.now().toString(36)+"-"+Math.random().toString(36).slice(2);
+const input = document.getElementById("input");
+const sendButton = document.getElementById("send");
+const refreshButton = document.getElementById("refresh");
+const logoutButton = document.getElementById("logout");
+
+function today() {
+  return new Date().toLocaleDateString("sv-SE", {timeZone:"Asia/Shanghai"});
+}
+
+function setReceipt(text, isError = false) {
+  const receipt = document.getElementById("receipt");
+  receipt.textContent = text;
+  receipt.classList.toggle("error", isError);
+}
+
+async function requestJson(url, options = {}) {
+  const response = await fetch(url, options);
+  let body;
+  try {
+    body = await response.json();
+  } catch {
+    body = {message: `HTTP ${response.status}`};
+  }
+  if (!response.ok) {
+    throw new Error(body.message || body.code || `HTTP ${response.status}`);
+  }
+  return body;
+}
+
+async function loadSession() {
+  try {
+    const body = await requestJson("/api/v1/session");
+    const data = body.data;
+    document.getElementById("session").textContent = data.authenticated
+      ? `已登录：${data.channel} · ${data.user_id}`
+      : "本地演示模式（未登录公众号）";
+    logoutButton.hidden = !data.authenticated;
+    draftKey = "goal-of-ours:draft:"+data.user_id;
+    input.value = localStorage.getItem(draftKey) || "";
+    return data;
+  } catch (error) {
+    document.getElementById("session").textContent = "登录状态读取失败";
+    logoutButton.hidden = true;
+    throw error;
+  }
+}
+
+async function sendTurn() {
+  const content = input.value.trim();
+  if (!content) {
+    setReceipt("请输入要记录的内容。", true);
+    return;
+  }
+  sendButton.disabled = true;
+  setReceipt("处理中…");
+  try {
+    const response = await requestJson("/api/v1/turns", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({
+        source: "h5",
+        source_message_id: requestId || (requestId = newId()),
+        content
+      })
+    });
+    setReceipt(response.data?.reply_text || response.message || "已处理");
+    if (draftKey) localStorage.removeItem(draftKey);
+    input.value = ""; requestId = null;
+    renderPending(response.data || {});
+    await refreshAll();
+  } catch (error) {
+    setReceipt("请求失败：" + error.message + "。草稿已保留，可以重试。", true);
+  } finally {
+    sendButton.disabled = false;
+  }
+}
+
+async function refreshAll() {
+  refreshButton.disabled = true;
+  try {
+    const [taskBody, failedBody, lifeBody] = await Promise.all([
+      requestJson(`/api/v1/tasks?date=${today()}`),
+      requestJson("/api/v1/events?parse_status=failed"),
+      requestJson("/api/v1/life?date="+today())
+    ]);
+    renderTasks(taskBody.data.tasks || []);
+    renderFailed(failedBody.data.events || []);
+    renderLife(lifeBody.data, taskBody.data.tasks || []);
+  } catch (error) {
+    setReceipt("刷新失败：" + error.message, true);
+  } finally {
+    refreshButton.disabled = false;
+  }
+}
+
+function renderTasks(tasks) {
+  const root = document.getElementById("tasks");
+  root.innerHTML = "";
+  if (!tasks.length) {
+    root.innerHTML = '<p class="muted">今天还没有记录。</p>';
+    return;
+  }
+  for (const task of tasks) {
+    const card = document.createElement("div");
+    card.className = "card";
+    card.innerHTML = `<span class="kind">${escapeHtml(kindLabels[task.kind] || task.kind)}</span>
+      <strong>${escapeHtml(task.title || task.content)}</strong>
+      <div class="muted">${escapeHtml(task.status)} · ${escapeHtml(task.occurred_on || "")}</div>
+      <p>${escapeHtml(task.content)}</p>`;
+    if (task.status !== "revoked") {
+      const button = document.createElement("button");
+      button.textContent = "撤销";
+      button.onclick = async () => {
+        button.disabled = true;
+        try {
+          await requestJson("/api/v1/corrections", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({
+              source: "h5",
+              source_message_id: newId(),
+              target_record_id: task.record_id,
+              content: "撤销这条记录",
+              changes: {status: "revoked", revoked_at: new Date().toISOString()}
+            })
+          });
+          await refreshAll();
+        } catch (error) {
+          setReceipt("撤销失败：" + error.message, true);
+          button.disabled = false;
+        }
+      };
+      card.appendChild(button);
+    }
+    if (task.kind === "task" && ["pending","in_progress"].includes(task.status)) {
+      addButton(card,"完成",async()=>{await requestJson("/api/v1/corrections",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({source_message_id:newId(),target_record_id:task.record_id,content:"标记完成",changes:{status:"done"}})});await refreshAll();});
+    }
+    root.appendChild(card);
+  }
+}
+
+function renderFailed(events) {
+  const root = document.getElementById("failed");
+  root.innerHTML = "";
+  if (!events.length) {
+    root.innerHTML = '<p class="muted">没有待处理原话。</p>';
+    return;
+  }
+  for (const event of events) {
+    const card = document.createElement("div");
+    card.className = "card";
+    card.innerHTML = `<span class="kind">待处理</span>
+      <div class="muted">${escapeHtml(event.created_at)}</div>
+      <p>${escapeHtml(event.content)}</p>
+      <pre>${escapeHtml(event.parse_result_json || event.response_payload_json || "")}</pre>`;
+    root.appendChild(card);
+  }
+}
+
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, ch => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[ch]));
+}
+
+input.addEventListener("input", () => {requestId=null;if(draftKey)localStorage.setItem(draftKey,input.value);});
+async function act(action,params,content) {
+  const result=await requestJson("/api/v1/life/actions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,params,content,request_id:newId()})});
+  await refreshAll();return result.data;
+}
+function addButton(node,label,fn){
+  const b=document.createElement("button");b.textContent=label;b.onclick=async()=>{b.disabled=true;try{await fn();}catch(e){setReceipt(e.message,true);}finally{b.disabled=false;}};node.append(b);
+}
+function card(root,text){
+  const box=document.createElement("div");box.className="card";box.textContent=text;root.append(box);return box;
+}
+function reset(id){const node=document.getElementById(id);node.replaceChildren();return node;}
+function renderPending(data){
+  const root=reset("pending");
+  (data.pending_actions||[]).forEach((p,i)=>{
+    const node=card(root,"待确认："+(p.record.title||p.record.content));
+    if(!p.targets.length) card(node,"未找到匹配事项，请先新建事项后重新描述进展。");
+    if(p.kind==="link_progress")p.targets.forEach(t=>addButton(node,"关联 "+t.title,async()=>{await act("progress.confirm",{event_id:data.event_id,candidate_index:i,target_record_id:t.record_id},"确认关联 "+t.title);node.remove();}));
+  });
+}
+function renderLife(data,tasks){
+  const planRoot=reset("plan"), plan=data.tomorrow_plan;
+  const choices=tasks.filter(t=>t.kind==="task"&&["pending","in_progress","active"].includes(t.status));
+  const selected=new Set((plan?.items||[]).map(t=>t.task_id));
+  for(const item of plan?.items||[])if(!choices.some(t=>t.record_id===item.task_id)&&!["done","revoked","cancelled"].includes(item.current_status)) choices.push({record_id:item.task_id,title:item.current_title});
+  const checks=[];
+  for(const t of choices){const label=document.createElement("label"), box=document.createElement("input");box.type="checkbox";box.checked=selected.has(t.record_id);label.append(box,document.createTextNode(t.title));planRoot.append(label,document.createElement("br"));checks.push([box,t]);}
+  addButton(planRoot,"确认 "+data.tomorrow+" 的安排",()=>act("plan.save",{day:data.tomorrow,confirmed:true,expected_version:plan?.version||0,items:checks.filter(([box])=>box.checked).map(([,t])=>({task_id:t.record_id,note:""}))},"确认明日安排"));
+  let root=reset("habits");
+  for(const h of data.habits){const box=card(root,h.name+" · "+({active:"进行中",paused:"暂停",dormant:"休眠",retired:"结束"}[h.state]||h.state));
+    if(h.state==="active")addButton(box,"今日打卡",()=>act("habit.check_in",{habit_id:h.habit_id,occurred_on:today()},"打卡 "+h.name));
+    addButton(box,h.state==="active"?"暂停":"恢复",()=>act("habit.state",{habit_id:h.habit_id,state:h.state==="active"?"paused":"active"},"调整习惯 "+h.name));
+  }
+  root=reset("diary");
+  for(const d of [...data.day.diary,...data.unknown_diary]){
+    const box=card(root,(d.occurred_on||"日期待确认")+" · "+d.original);
+    addButton(box,"收进经验本",async()=>{
+      const ev=(await requestJson("/api/v1/events/"+encodeURIComponent(d.source_event_id))).data;
+      const quote=d.original, offset=ev.content.indexOf(quote);
+      if(offset<0)throw Error("无法定位原话");
+      const text=prompt("确认整理内容",quote);if(!text?.trim())return;
+      await act("experience.save",{source_event_id:d.source_event_id,source_version:d.source_version,entry_id:d.entry_id,start:Array.from(ev.content.slice(0,offset)).length,end:Array.from(ev.content.slice(0,offset)+quote).length,text},"确认收录经验");
+    });
+  }
+  if(!root.children.length)card(root,"暂无日记");
+  root=reset("week");
+  const w=data.week,s=w.summary;
+  card(root,w.from_day+" 至 "+w.to_day+" · 任务记录 "+s.task_record_count+" · 进展 "+s.progress_count+" · 打卡 "+s.checkin_count+" · 日记 "+s.diary_count+" · 完成数 "+(s.completed_task_count??"待核实"));
+  for(const d of w.diary)card(root,d.occurred_on+" · "+d.original);
+  root=reset("experiences");
+  for(const e of data.experiences){const box=card(root,e.text);addButton(box,"撤出",()=>act("experience.withdraw",{source_event_id:e.source_event_id,experience_id:e.experience_id,expected_version:e.version},"撤出经验"));}
+  if(!root.children.length)card(root,"暂无经验");
+  root=reset("reminders");for(const r of data.reminders){const box=card(root,r.text+" · "+new Date(r.scheduled_at).toLocaleString()+" · "+r.state);if(r.state==="active")addButton(box,"取消",()=>act("reminder.cancel",{reminder_id:r.reminder_id},"取消提醒"));}
+}
+document.getElementById("habit-add").onclick=async()=>{try{const name=document.getElementById("habit-name").value.trim();if(name)await act("habit.define",{name},"新增习惯 "+name);}catch(e){setReceipt(e.message,true);}};
+document.getElementById("reminder-add").onclick=async()=>{try{const text=document.getElementById("reminder-text").value.trim(),at=document.getElementById("reminder-at").value;if(!text||!at)throw Error("填写提醒内容和时间");await act("reminder.confirm",{text,at:new Date(at).toISOString(),confirmed:true},"确认提醒 "+text);}catch(e){setReceipt(e.message,true);}};
+
+sendButton.onclick = sendTurn;
+refreshButton.onclick = refreshAll;
+logoutButton.onclick = async () => {
+  try {
+    await requestJson("/api/v1/session/logout", {method: "POST"});
+  } finally {
+    input.value="";
+    ["tasks","failed","diary","week","habits","experiences","reminders","pending","plan"].forEach(reset);
+    location.replace("/connected");
+  }
+};
+
+loadSession().then(refreshAll).catch(error => {
+  setReceipt("页面初始化失败：" + error.message, true);
+});
+</script>
+</html>

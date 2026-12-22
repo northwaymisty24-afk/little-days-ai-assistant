@@ -1,0 +1,12 @@
+{
+  "mode": "mock",
+  "synthetic_cases": 12,
+  "passed": 9,
+  "failed": 3,
+  "tags": {
+    "分类": 3,
+    "澄清": 3
+  },
+  "manual_review_required": true,
+  "actual_wechat_delivery_tested": false
+}

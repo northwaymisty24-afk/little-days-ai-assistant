@@ -1,0 +1,12 @@
+# Replace YOUR_HOSTNAME with an actual DNS hostname resolving to this server.
+# Install only on a dedicated server or merge this site into existing config.
+YOUR_HOSTNAME {
+    header {
+        Referrer-Policy "no-referrer"
+        Cache-Control "no-store"
+        X-Content-Type-Options "nosniff"
+    }
+    @internal path /internal/*
+    respond @internal 404
+    reverse_proxy 127.0.0.1:18765
+}

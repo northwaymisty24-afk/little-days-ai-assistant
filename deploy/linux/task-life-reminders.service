@@ -1,0 +1,19 @@
+[Unit]
+Description=Dispatch due reminders for Task Life AI Assistant
+After=task-life-assistant.service network-online.target
+
+[Service]
+Type=oneshot
+User=tasklife
+Group=tasklife
+WorkingDirectory=/opt/task-life-assistant
+EnvironmentFile=/etc/task-life-assistant.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+StateDirectory=task-life-assistant
+StateDirectoryMode=0700
+UMask=0077
+ExecStart=/usr/bin/python3 -m mvp.dispatch_reminders --limit 20
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true

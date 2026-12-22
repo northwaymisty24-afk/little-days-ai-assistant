@@ -1,0 +1,11 @@
+[Unit]
+Description=Check task-life reminders every 30 seconds
+
+[Timer]
+OnBootSec=30s
+OnUnitInactiveSec=30s
+AccuracySec=5s
+Unit=task-life-reminders.service
+
+[Install]
+WantedBy=timers.target
