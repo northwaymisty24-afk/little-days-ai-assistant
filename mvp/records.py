@@ -113,16 +113,20 @@ def list_tasks(
                status, occurred_on, due_at, payload_json, revoked_at,
                created_at, updated_at,
           COALESCE(
+              date(json_extract(payload_json, '$.planned_start_at'), '+8 hours'),
               occurred_on,
               date(due_at, '+8 hours'),
               json_extract(payload_json, '$.due_on'),
               date(created_at, '+8 hours')
           ) AS scheduled_on
         FROM tasks
-        WHERE user_id = ? AND scheduled_on BETWEEN ? AND ?
+        WHERE user_id = ? AND (
+            scheduled_on BETWEEN ? AND ?
+            OR COALESCE(date(due_at, '+8 hours'), json_extract(payload_json, '$.due_on')) BETWEEN ? AND ?
+        )
         ORDER BY created_at ASC, rowid ASC
         """,
-        (user_id, date, through or date),
+        (user_id, date, through or date, date, through or date),
     ).fetchall()
     return [dict(row) for row in rows if read_payload(row).get("assignee") in (None, "", "我", "本人")]
 

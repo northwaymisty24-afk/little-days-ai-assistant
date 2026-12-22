@@ -105,7 +105,7 @@ class AChannelContractTest(unittest.TestCase):
         self.assertEqual(len(json.loads(payload)["data"]["tasks"]), 2)
 
         status, _, payload = self._request(
-            "GET", f"/api/v1/tasks?date={business_today().isoformat()}", cookie=cookie_b
+            "GET", f"/api/v1/tasks?date={business_today().isoformat()}&user_id={user_a}", cookie=cookie_b
         )
         self.assertEqual(status, 200)
         self.assertEqual(json.loads(payload)["data"]["tasks"], [])

@@ -74,21 +74,24 @@
 
   function apiTaskToUi(task) {
     const done = task.status === "done";
-    const date = task.scheduled_on || task.occurred_on || localToday();
-    const due = task.due_at ? new Date(task.due_at) : null;
+    const payload = JSON.parse(task.payload_json || "{}") || {};
+    const scheduled = task.scheduled_on || task.occurred_on || localToday();
+    // Older rows used due_at for the execution time when both dates matched.
+    const legacyExecution = task.occurred_on && !payload.due_on
+      && !payload.planned_start_at && task.due_at
+      && new Date(task.due_at).toLocaleDateString("sv-SE", {timeZone: "Asia/Shanghai"}) === task.occurred_on;
+    const deadline = !legacyExecution && (task.due_at || payload.due_on);
+    const hasExecutionDate = task.occurred_on && !(payload.due_on === task.occurred_on && deadline);
+    const date = hasExecutionDate || payload.planned_start_at || !deadline ? scheduled : "";
+    const formatTime = (value) => value ? new Date(value).toLocaleTimeString("zh-CN", {
+      hour: "2-digit", minute: "2-digit", timeZone: "Asia/Shanghai", hour12: false
+    }) : "";
     return {
       id: `api-${task.record_id}`,
       apiRecordId: task.record_id,
       title: task.title || task.content || "未命名事项",
       date,
-      time: due && !Number.isNaN(due.getTime())
-        ? due.toLocaleTimeString("zh-CN", {
-            hour: "2-digit",
-            minute: "2-digit",
-            timeZone: "Asia/Shanghai",
-            hour12: false
-          })
-        : "",
+      time: formatTime(payload.planned_start_at || (legacyExecution ? task.due_at : null)),
       done,
       completedOn: done ? date : "",
       completion: done
@@ -97,8 +100,10 @@
       source: task.content || "",
       quadrant: "",
       steps: [],
-      dueDate: "",
-      dueTime: "",
+      dueDate: deadline ? (task.due_at
+        ? new Date(task.due_at).toLocaleDateString("sv-SE", {timeZone: "Asia/Shanghai"})
+        : payload.due_on) : "",
+      dueTime: deadline ? formatTime(task.due_at) : "",
       reminderDate: "",
       reminderTime: "",
       repeat: "",

@@ -13,11 +13,27 @@ from pathlib import Path
 from mvp.app import Handler
 from mvp.db import Database
 from mvp.identity import DeliveryAuditService, IdentityService
-from mvp.parser import MockParser, align_explicit_weekdays, honor_explicit_diary
+from mvp.parser import MockParser, align_explicit_task_dates, honor_explicit_diary
 from mvp.pipeline import Pipeline
 
 
 class ParseCalendarTest(unittest.TestCase):
+    def test_relative_execution_and_weekday_deadline_stay_distinct(self) -> None:
+        tasks = [
+            {"kind": "task", "evidence": "明天下午三点之前交报告",
+             "occurred_on": "2026-12-22", "due_at": "2026-12-22T15:00:00+08:00"},
+            {"kind": "task", "evidence": "周五之前发论文", "occurred_on": "2026-12-22",
+             "due_at": "2026-12-25T23:59:59+08:00"},
+            {"kind": "task", "evidence": "今天十四点做明天的PPT", "occurred_on": "2026-12-22"},
+        ]
+        align_explicit_task_dates(tasks, date(2026, 12, 22))
+        self.assertIsNone(tasks[0]["occurred_on"])
+        self.assertEqual(tasks[0]["due_at"], "2026-12-23T15:00:00+08:00")
+        self.assertIsNone(tasks[1]["occurred_on"])
+        self.assertIsNone(tasks[1]["due_at"])
+        self.assertEqual(tasks[1]["payload"]["due_on"], "2026-12-25")
+        self.assertEqual(tasks[2]["occurred_on"], "2026-12-22")
+
     def test_explicit_diary_is_not_a_checkin(self) -> None:
         note = "昨天日记：散步以后感觉很放松。"
         result = {
@@ -38,7 +54,7 @@ class ParseCalendarTest(unittest.TestCase):
             "occurred_on": "2027-01-01",
             "due_at": "2027-01-01T09:00:00+08:00",
         }
-        align_explicit_weekdays([record], date(2026, 12, 22))
+        align_explicit_task_dates([record], date(2026, 12, 22))
         self.assertEqual(record["occurred_on"], "2026-12-31")
         self.assertEqual(record["due_at"], "2026-12-31T09:00:00+08:00")
 

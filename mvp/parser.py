@@ -19,6 +19,7 @@ from .task_fields import (
 _WEEKDAY = r"(?P<week>本|这|下)?(?:周|星期)(?P<day>[一二三四五六日天])"
 _EXPLICIT_DIARY = re.compile(r"(今天|昨天|前天)?(?:日记|随手记)[：:]\s*(.+)")
 _RELATIVE_DAY_OFFSETS = {"今天": 0, "昨天": -1, "前天": -2}
+_TASK_DAY = re.compile(rf"^(?:(?P<relative>今天|明天|后天|昨天|前天)|{_WEEKDAY})")
 
 
 def honor_explicit_diary(result: dict, content: str, reference_day: date) -> None:
@@ -52,30 +53,40 @@ def honor_explicit_diary(result: dict, content: str, reference_day: date) -> Non
     } for note in notes)
 
 
-def align_explicit_weekdays(records: list[dict], reference_day: date) -> None:
+def align_explicit_task_dates(records: list[dict], reference_day: date) -> None:
     for item in records:
         if item["kind"] != "task":
             continue
-        evidence = item.get("evidence") or ""
-        match = re.match(_WEEKDAY, evidence.lstrip(" ，、；。"))
-        if not match or len(re.findall(_WEEKDAY, evidence)) != 1:
+        evidence = (item.get("evidence") or "").lstrip(" ，、；。")
+        match = _TASK_DAY.match(evidence)
+        if not match:
             continue
-        rest = evidence.lstrip(" ，、；。")[match.end():]
-        if re.search(r"今天|明天|后天|昨天|前天|\d+月|\d+号|\d{4}-\d{2}-\d{2}", rest):
+        rest = evidence[match.end():]
+        if re.search(rf"今天|明天|后天|昨天|前天|{_WEEKDAY}|\d+月|\d+号|\d{{4}}-\d{{2}}-\d{{2}}", rest):
             continue
-        weekday = "一二三四五六日".index(match["day"].replace("天", "日"))
-        offset = weekday - reference_day.weekday()
-        if match["week"] == "下":
-            offset += 7
-        elif not match["week"]:
-            offset %= 7
+        if match["relative"]:
+            offset = {**_RELATIVE_DAY_OFFSETS, "明天": 1, "后天": 2}[match["relative"]]
+        else:
+            weekday = "一二三四五六日".index(match["day"].replace("天", "日"))
+            offset = weekday - reference_day.weekday()
+            if match["week"] == "下":
+                offset += 7
+            elif not match["week"]:
+                offset %= 7
         day = reference_day + timedelta(days=offset)
-        item["occurred_on"] = day.isoformat()
+        payload = item.setdefault("payload", {})
+        deadline = re.match(r"^.{0,14}?(?:之前|以前|前(?:要|须|交|提交|发|完成|$)|截止)", rest)
+        item["occurred_on"] = None if deadline else day.isoformat()
+        if deadline and not re.search(r"[0-9零一二两三四五六七八九十]+(?:点|时|[:：])|中午|午夜", deadline[0]):
+            item["due_at"] = None
         if item.get("due_at"):
             local = datetime.fromisoformat(item["due_at"].replace("Z", "+00:00")).astimezone(BUSINESS_TIMEZONE)
             item["due_at"] = datetime.combine(day, local.timetz()).isoformat()
-        if item.get("payload", {}).get("due_on"):
-            item["payload"]["due_on"] = day.isoformat()
+        if (deadline and not item.get("due_at")) or payload.get("due_on"):
+            payload["due_on"] = day.isoformat()
+        if payload.get("planned_start_at") and not deadline:
+            local = datetime.fromisoformat(payload["planned_start_at"].replace("Z", "+00:00")).astimezone(BUSINESS_TIMEZONE)
+            payload["planned_start_at"] = datetime.combine(day, local.timetz()).isoformat()
 
 
 class Parser(Protocol):
@@ -257,6 +268,7 @@ records 中每条只能包含以下字段：
 7. 只输出合法 JSON，不要 Markdown、代码围栏、解释或前后缀。
 8. 明确补记昨天等相对日期时，以当前日期为基准计算 occurred_on。截止时间只明确到日期时，用 payload.due_on（YYYY-MM-DD），due_at 留空。
 8a. 未来待办也必须按每条事项自己的日期填写 occurred_on，只有明确今天才填当前日期。无修饰的星期优先使用上述对照；本周和下周按周一开周分别计算。区分执行日期、截止日期和标题里的时间修饰，例如“今天14点做明天的PPT”执行日仍是今天。“周四下午两点交作业”应填写周四及 +08:00 的 14:00；没有时分就留空。证据必须包含用于判断日期和时间的原话。日期冲突或指代不清时先澄清。
+8b. “明天下午三点之前交报告”只指定截止时间，写 due_at，执行日留空。“周五之前发论文，然后约同学讨论”只给发论文填写周五截止日期，讨论的时间留空。明确约定几点执行的事项用 payload.planned_start_at 记录执行时刻。
 9. 对同一输入中的项目、步骤或进展，仅在原话明确说明关系时建立关联。用 payload.item_ref 为新条目指定本次输入内的临时编号；子事项或进展用 parent_ref，依赖用 depends_on_refs（临时编号数组）。可以先引用后定义。不要生成已有事项的编号，也不要把对旧事项的交接、撤销、返工或改期解析成新任务。需要确认时用 clarification。
 10. 本人执行的事项省略 assignee；明确是他人交付并影响用户行动时，在 payload.assignee 保留执行人，用 follow_up_by 单独保留明确的跟进人，用 source_person 保留提出人。原话给出条件时用 trigger_condition，录入不代替用户确认条件。明确暂缓用 paused；新期限未定用 deadline_pending；已确认的下次处理时刻、计划起止时刻分别用 next_action_at、planned_start_at、planned_end_at（RFC3339）。不要推断用户未给出的角色、条件或时间。
 
@@ -350,7 +362,7 @@ records 中每条只能包含以下字段：
                                              source_content=content if self.expanded else None)
                 if self.expanded:
                     honor_explicit_diary(validated, content, reference_day)
-                    align_explicit_weekdays(validated["records"], reference_day)
+                    align_explicit_task_dates(validated["records"], reference_day)
                 attempt["status"] = "accepted"
                 return validated
             except Exception as exc:
